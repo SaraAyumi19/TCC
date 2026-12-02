@@ -1,19 +1,10 @@
-
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 
-// =============================================
-// 1. WIFI
-// =============================================
-
 const char* WIFI_SSID = "Banho de caneca";
 const char* WIFI_PASSWORD = "kakaka123";
-
-// =============================================
-// 2. SUPABASE
-// =============================================
 
 const char* SUPABASE_URL =
   "https://akkaoetdwemfdgbrpgvp.supabase.co";
@@ -21,49 +12,24 @@ const char* SUPABASE_URL =
 const char* SUPABASE_KEY =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFra2FvZXRkd2VtZmRnYnJwZ3ZwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxMzYzNjMsImV4cCI6MjA5OTcxMjM2M30.ge-PBsxSpYLM6jk6MTtf5jr-yCsQ1r9zjChyAZxIWI8";
 
-// Identificacao do dispositivo
 const char* DEVICE_ID = "ESP32_001";
-
-// =============================================
-// 3. PINOS
-// =============================================
 
 const int SENSOR_PIN = 34;
 const int BOMBA_PIN = 26;
 
-// =============================================
-// 4. CALIBRACAO DO SENSOR
-// =============================================
-
-// Valores iniciais provisórios.
-// Calibrar com o sensor seco e em solo úmido.
-
 int VALOR_SECO = 3900;
 int VALOR_MOLHADO = 1600;
-
-// =============================================
-// 5. CONTROLE DA BOMBA
-// =============================================
 
 const float LIMITE_LIGAR = 50.0;
 const float LIMITE_DESLIGAR = 70.0;
 
-const int RELE_LIGADO = HIGH;
-const int RELE_DESLIGADO = LOW;
+const int RELE_LIGADO = LOW;
+const int RELE_DESLIGADO = HIGH;
 
 bool bombaLigada = false;
-
-// =============================================
-// 6. INTERVALO DE LEITURA
-// =============================================
-
 unsigned long ultimaLeitura = 0;
 
 const unsigned long INTERVALO_LEITURA = 30000;
-
-// =============================================
-// 7. CONEXAO WIFI
-// =============================================
 
 bool conectarInternet() {
 
@@ -100,11 +66,6 @@ bool conectarInternet() {
 
   return false;
 }
-
-// =============================================
-// 8. LEITURA MEDIA DO SENSOR
-// =============================================
-
 int lerSensor() {
 
   long soma = 0;
@@ -119,19 +80,9 @@ int lerSensor() {
   return soma / 20;
 }
 
-// =============================================
-// 9. CALCULAR UMIDADE
-// =============================================
-
-
 float calcularUmidade(int leitura) {
-
-  // VALORES PROVISORIOS.
-  // Precisam ser calibrados com seu sensor.
-
   const int VALOR_SECO = 4095;
   const int VALOR_MOLHADO = 1500;
-
   float porcentagem =
     ((float)(VALOR_SECO - leitura) /
     (VALOR_SECO - VALOR_MOLHADO)) * 100.0;
@@ -144,11 +95,6 @@ float calcularUmidade(int leitura) {
 
   return porcentagem;
 }
-
-
-// =============================================
-// 10. ENVIAR DADOS AO SUPABASE
-// =============================================
 
 bool enviarSupabase(
   const char* tabela,
@@ -172,9 +118,6 @@ bool enviarSupabase(
   serializeJson(dados, json);
 
   WiFiClientSecure cliente;
-
-  // Apenas para testes.
-  // Em producao, configure o certificado CA.
 
   cliente.setInsecure();
 
@@ -225,11 +168,6 @@ bool enviarSupabase(
 
   return resposta >= 200 && resposta < 300;
 }
-
-// =============================================
-// 11. SALVAR LEITURA E HISTORICO
-// =============================================
-
 void salvarLeitura(
   int valorSensor,
   float umidade
@@ -256,17 +194,12 @@ void salvarLeitura(
   }
 }
 
-// =============================================
-// 12. REGISTRAR EVENTOS DA BOMBA
-// =============================================
-
 void salvarEvento(
   const char* evento,
   float umidade
 ) {
 
   JsonDocument dados;
-
   dados["sensor_id"] = DEVICE_ID;
   dados["evento"] = evento;
   dados["umidade"] = umidade;
@@ -277,14 +210,7 @@ void salvarEvento(
   );
 }
 
-// =============================================
-// 13. CONTROLE AUTOMATICO DA BOMBA
-// =============================================
-
 void controlarBomba(float umidade) {
-
-  // LIGAR ABAIXO DE 50%
-
   if (
     umidade < LIMITE_LIGAR &&
     !bombaLigada
@@ -304,9 +230,6 @@ void controlarBomba(float umidade) {
       umidade
     );
   }
-
-  // DESLIGAR ACIMA DE 70%
-
   else if (
     umidade > LIMITE_DESLIGAR &&
     bombaLigada
@@ -328,16 +251,10 @@ void controlarBomba(float umidade) {
   }
 }
 
-// =============================================
-// 14. SETUP
-// =============================================
-
 void setup() {
-
   Serial.begin(115200);
-
   analogReadResolution(12);
-
+  
   pinMode(
     SENSOR_PIN,
     INPUT
@@ -362,13 +279,8 @@ void setup() {
 
   conectarInternet();
 
-  // Primeira leitura sera feita imediatamente.
   ultimaLeitura = millis() - INTERVALO_LEITURA;
 }
-
-// =============================================
-// 15. LOOP PRINCIPAL
-// =============================================
 
 void loop() {
 
@@ -378,13 +290,8 @@ void loop() {
     agora - ultimaLeitura >=
     INTERVALO_LEITURA
   ) {
-
     ultimaLeitura = agora;
-
-    // Ler sensor com media de 20 amostras
     int valorSensor = lerSensor();
-
-    // Calcular porcentagem
     float umidade = calcularUmidade(
       valorSensor
     );
@@ -399,10 +306,8 @@ void loop() {
     Serial.print(umidade, 1);
     Serial.println("%");
 
-    // Controlar bomba
     controlarBomba(umidade);
 
-    // Enviar ao Supabase
     salvarLeitura(
       valorSensor,
       umidade
